@@ -1,0 +1,21 @@
+# Real hyperspectral datasets (large, third-party — fetch via scripts/download_data.py)
+data/*.mat
+data/*.img
+data/*.hdr
+data/*.raw
+data/*.dat
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log

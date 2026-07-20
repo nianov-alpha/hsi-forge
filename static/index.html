@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>HSI-Forge — Hyperspectral Enhancement Studio</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div class="app">
+  <aside class="panel">
+    <div class="brand">
+      <div class="logo">✦</div>
+      <div>
+        <h1>HSI-Forge</h1>
+        <p>Hyperspectral Enhancement Studio</p>
+      </div>
+    </div>
+
+    <section class="group">
+      <h2>0 · Real Data — USGS / NASA</h2>
+      <div id="datasetList" class="dslist">loading…</div>
+      <p class="note">Real AVIRIS cubes. Load one, then Enhance and/or Analyze.</p>
+    </section>
+
+    <section class="group">
+      <h2>1 · Synthetic Scene</h2>
+      <label>Spatial size <span id="sizeVal">140</span> px
+        <input type="range" id="size" min="64" max="200" step="4" value="140">
+      </label>
+      <label>Spectral bands <span id="bandsVal">100</span>
+        <input type="range" id="bands" min="24" max="200" step="4" value="100">
+      </label>
+      <label>Materials <span id="matVal">6</span>
+        <input type="range" id="nmat" min="3" max="10" step="1" value="6">
+      </label>
+      <label>Random seed <span id="seedVal">7</span>
+        <input type="range" id="seed" min="1" max="99" step="1" value="7">
+      </label>
+    </section>
+
+    <section class="group">
+      <h2>2 · Sensor Degradation</h2>
+      <label>Read noise σ <span id="noiseVal">0.05</span>
+        <input type="range" id="noise" min="0" max="0.2" step="0.005" value="0.05">
+      </label>
+      <label>Stripe amplitude <span id="stripeVal">0.06</span>
+        <input type="range" id="stripe" min="0" max="0.2" step="0.005" value="0.06">
+      </label>
+      <label>Dead pixels <span id="deadVal">0.4</span>%
+        <input type="range" id="dead" min="0" max="3" step="0.1" value="0.4">
+      </label>
+      <label>Optical blur σ <span id="blurVal">0.8</span>
+        <input type="range" id="blur" min="0" max="2.5" step="0.1" value="0.8">
+      </label>
+      <label>Super-res factor <span id="srVal">2</span>×
+        <input type="range" id="sr" min="1" max="3" step="1" value="2">
+      </label>
+      <button id="genBtn" class="primary">Generate Scene</button>
+    </section>
+
+    <section class="group">
+      <h2>3 · Enhancement Pipeline</h2>
+      <div class="stages">
+        <label class="chk"><input type="checkbox" id="st_repair" checked><span>Dead-pixel repair</span></label>
+        <label class="chk"><input type="checkbox" id="st_destripe" checked><span>Destriping</span></label>
+        <label class="chk"><input type="checkbox" id="st_denoise" checked><span>Low-rank denoise</span></label>
+        <label class="chk"><input type="checkbox" id="st_sr" checked><span>Super-resolution</span></label>
+        <label class="chk"><input type="checkbox" id="st_contrast" checked><span>Contrast (CLAHE)</span></label>
+      </div>
+      <label>Subspace rank <span id="rankVal">12</span>
+        <input type="range" id="rank" min="2" max="30" step="1" value="12">
+      </label>
+      <button id="enhBtn" class="primary" disabled>Enhance</button>
+    </section>
+
+    <section class="group">
+      <h2>4 · Environmental & Resource Analysis</h2>
+      <label class="chk"><input type="radio" name="asrc" id="asrc_obs" checked><span>Analyze input</span></label>
+      <label class="chk"><input type="radio" name="asrc" id="asrc_enh"><span>Analyze enhanced result</span></label>
+      <button id="anaBtn" class="primary" disabled style="margin-top:10px">Run Analysis</button>
+      <p class="note">Spectral indices, mineral band-depth mapping (USGS
+        Tetracorder style), land-cover, and RX anomaly (pollution) detection.</p>
+    </section>
+  </aside>
+
+  <main class="stage">
+    <div class="viewer-head">
+      <div class="bandsel">
+        <span>Composite bands</span>
+        <label>R <input type="number" id="bR" min="0" value="0" class="bandnum"></label>
+        <label>G <input type="number" id="bG" min="0" value="0" class="bandnum"></label>
+        <label>B <input type="number" id="bB" min="0" value="0" class="bandnum"></label>
+        <button id="applyBands" class="ghost">apply</button>
+      </div>
+      <div class="hint" id="viewerHint">Generate a scene to begin.</div>
+    </div>
+
+    <div class="compare" id="compare">
+      <img id="imgEnhanced" class="layer" alt="enhanced">
+      <div class="clip" id="clip"><img id="imgDegraded" class="layer" alt="degraded"></div>
+      <div class="handle" id="handle"><span>◄ input · enhanced ►</span></div>
+      <div class="badge tl" id="labelLeft">Degraded input</div>
+      <div class="badge tr" id="labelRight">Enhanced</div>
+      <div class="marker" id="marker" hidden></div>
+    </div>
+
+    <div class="metrics" id="metrics"></div>
+
+    <div class="lower">
+      <div class="card spectral">
+        <h3>Spectral signature <small id="specCoord">(click the image)</small></h3>
+        <canvas id="specCanvas" width="520" height="220"></canvas>
+        <div class="legend">
+          <span class="k clean">ground truth</span>
+          <span class="k deg">degraded</span>
+          <span class="k enh">enhanced</span>
+        </div>
+      </div>
+      <div class="card timings">
+        <h3>Stage timings</h3>
+        <div id="timingList" class="tlist">—</div>
+        <div class="gtruth">
+          <h3>Reference view</h3>
+          <img id="imgClean" alt="ground truth" class="thumb">
+          <p>Ground-truth / reference scene</p>
+        </div>
+      </div>
+    </div>
+
+    <section id="analysisSection" class="analysis" hidden>
+      <div class="ana-head">
+        <h2>Environmental & Resource Analysis</h2>
+        <span class="hint" id="anaSource"></span>
+      </div>
+      <div class="ana-grid">
+        <div class="card map-card">
+          <div class="map-tabs" id="mapTabs"></div>
+          <div class="map-wrap">
+            <img id="anaMap" alt="analysis map">
+            <div class="map-legend" id="mapLegend"></div>
+          </div>
+          <p class="map-desc" id="mapDesc"></p>
+        </div>
+        <div class="card res-card">
+          <h3>Natural-resource potential</h3>
+          <table class="restab"><thead><tr>
+            <th>Mineral</th><th>Feature</th><th>Cover</th><th>Potential</th>
+          </tr></thead><tbody id="resBody"></tbody></table>
+          <h3 style="margin-top:16px">Pollution / anomaly (RX)</h3>
+          <div id="anomalyInfo" class="anom">—</div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+<div id="toast" class="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
